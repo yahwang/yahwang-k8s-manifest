@@ -1,0 +1,92 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: zeppelin-server}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: jdbc-launcher}
+rules:
+- apiGroups: [""]
+  resources: [pods, services, configmaps]
+  verbs: [create, get, update, patch, list, delete, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: jdbc-launcher}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: jdbc-launcher}
+subjects:
+- {kind: ServiceAccount, name: zeppelin-server, namespace: zeppelin}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: notebooks}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources: {requests: {storage: 5Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: zeppelin-server}
+spec:
+  selector: {app: zeppelin-server}
+  ports:
+  - {name: http, port: 80, targetPort: 8080}
+  - {name: rpc, port: 12320}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: zeppelin-server}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: zeppelin-server}}
+  template:
+    metadata:
+      labels: {app: zeppelin-server}
+    spec:
+      serviceAccountName: zeppelin-server
+      enableServiceLinks: false
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 90
+            preference:
+              matchExpressions:
+              - {key: kubernetes.io/hostname, operator: In, values: [k8s-data2]}
+      securityContext: {fsGroup: 1000}
+      volumes:
+      - name: data
+        persistentVolumeClaim: {claimName: notebooks}
+      - name: auth
+        secret: {secretName: zeppelin-auth, defaultMode: 0440}
+      - name: template
+        configMap: {name: jdbc-template}
+      initContainers:
+      - name: initialize
+        image: apache/zeppelin:0.12.1
+        command: [sh, -ec, "mkdir -p /data/conf /data/notebook && cp -rn conf/. /data/conf/"]
+        volumeMounts: [{name: data, mountPath: /data}]
+      containers:
+      - name: zeppelin
+        image: apache/zeppelin:0.12.1
+        resources:
+          requests: {cpu: 100m, memory: 1Gi}
+          limits: {cpu: "1", memory: 2Gi}
+        env:
+        - {name: ZEPPELIN_ADDR, value: "0.0.0.0"}
+        - {name: ZEPPELIN_PORT, value: "8080"}
+        - {name: ZEPPELIN_MEM, value: "-Xmx1024m"}
+        - {name: ZEPPELIN_K8S_NAMESPACE, value: zeppelin}
+        - {name: ZEPPELIN_K8S_CONTAINER_IMAGE, value: "apache/zeppelin:0.12.1"}
+        - {name: ZEPPELIN_SERVER_RPC_PORTRANGE, value: "12320:12320"}
+        - {name: ZEPPELIN_INTERPRETER_LIFECYCLEMANAGER_CLASS, value: org.apache.zeppelin.interpreter.lifecycle.TimeoutLifecycleManager}
+        - {name: ZEPPELIN_INTERPRETER_LIFECYCLEMANAGER_TIMEOUT_THRESHOLD, value: "1800000"}
+        volumeMounts:
+        - {name: data, mountPath: /opt/zeppelin/conf, subPath: conf}
+        - {name: data, mountPath: /opt/zeppelin/notebook, subPath: notebook}
+        - {name: auth, mountPath: /opt/zeppelin/conf/shiro.ini, subPath: shiro.ini, readOnly: true}
+        - {name: template, mountPath: /opt/zeppelin/k8s/interpreter}
+        readinessProbe:
+          httpGet: {path: /api/version, port: 8080}
+          periodSeconds: 5

@@ -1,0 +1,15 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: zeppelin-access}
+spec:
+  podSelector:
+    matchLabels: {app: zeppelin-server}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: ingress-system}
+    ports: [{port: 8080}]
+  - from:
+    - podSelector: {}
+    ports: [{port: 12320}]
