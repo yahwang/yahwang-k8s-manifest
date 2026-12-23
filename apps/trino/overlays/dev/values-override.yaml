@@ -1,0 +1,60 @@
+image: {tag: "470"}
+server:
+  workers: 2
+envFrom:
+- secretRef: {name: trino-minio}
+additionalCatalogs:
+  memory: |
+    connector.name=memory
+  iceberg: |
+    connector.name=iceberg
+    iceberg.catalog.type=nessie
+    iceberg.nessie-catalog.uri=http://dev-nessie.common.svc.cluster.local:19120/api/v2
+    iceberg.nessie-catalog.client-api-version=V2
+    iceberg.nessie-catalog.ref=main
+    iceberg.nessie-catalog.default-warehouse-dir=s3://nessie-warehouse/
+    fs.native-s3.enabled=true
+    s3.endpoint=https://minio.minio-system.svc.cluster.local
+    s3.region=ap-northeast-2
+    s3.path-style-access=true
+    s3.aws-access-key=${ENV:AWS_ACCESS_KEY_ID}
+    s3.aws-secret-key=${ENV:AWS_SECRET_ACCESS_KEY}
+initContainers:
+  coordinator: &trust
+  - name: minio-ca
+    image: trinodb/trino:470
+    command: [sh, -ec]
+    args:
+    - |
+      cp "$JAVA_HOME/lib/security/cacerts" /trust/cacerts
+      chmod u+w /trust/cacerts
+      keytool -importcert -noprompt -alias kube-ca -file /var/run/secrets/kubernetes.io/serviceaccount/ca.crt -keystore /trust/cacerts -storepass changeit
+    volumeMounts: [{name: trust, mountPath: /trust}]
+  worker: *trust
+coordinator:
+  jvm: {maxHeapSize: 3G}
+  additionalVolumes: &vol [{name: trust, emptyDir: {}}]
+  additionalVolumeMounts: &mount [{name: trust, mountPath: /trust, readOnly: true}]
+  additionalJVMConfig: &opts ["-Djavax.net.ssl.trustStore=/trust/cacerts", "-XX:ActiveProcessorCount=2"]
+  resources:
+    requests: {cpu: 250m, memory: 2Gi}
+    limits: {cpu: "2", memory: 4Gi}
+worker:
+  deployment:
+    strategy:
+      rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
+  jvm: {maxHeapSize: 6G}
+  additionalVolumes: *vol
+  additionalVolumeMounts: *mount
+  additionalJVMConfig: *opts
+  resources:
+    requests: {cpu: 500m, memory: 4Gi}
+    limits: {cpu: "2", memory: 8Gi}
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          topologyKey: kubernetes.io/hostname
+          labelSelector:
+            matchLabels: {app.kubernetes.io/component: worker}

@@ -1,0 +1,40 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: trino
+  namespace: argocd
+spec:
+  generators:
+  - list:
+      elements:
+      - env: dev
+        server: https://kubernetes.default.svc
+        chart_repo: https://trinodb.github.io/charts
+        chart_name: trino
+        chart_version: 1.37.0
+  template:
+    metadata:
+      name: '{{env}}-trino'
+    spec:
+      project: common
+      sources:
+      - repoURL: git@github.com:yahwang/yahwang-k8s-manifest.git
+        targetRevision: HEAD
+        ref: values
+        path: apps/trino/overlays/{{env}}
+        directory:
+          exclude: values-override.yaml
+      - repoURL: '{{chart_repo}}'
+        targetRevision: '{{chart_version}}'
+        chart: '{{chart_name}}'
+        helm:
+          valueFiles:
+          - $values/apps/trino/overlays/{{env}}/values-override.yaml
+      destination:
+        server: '{{server}}'
+        namespace: trino
+      syncPolicy:
+        automated:
+          selfHeal: true
+        syncOptions:
+        - CreateNamespace=true
