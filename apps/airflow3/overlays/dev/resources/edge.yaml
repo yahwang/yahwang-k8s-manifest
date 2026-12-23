@@ -1,0 +1,44 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-airflow-ui, namespace: airflow}
+spec:
+  podSelector: {matchLabels: {component: api-server, release: airflow}}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-system}}
+      podSelector: {matchLabels: {app.kubernetes.io/name: ingress-nginx, app.kubernetes.io/component: controller}}
+    ports: [{protocol: TCP, port: 8080}]
+---
+# No endpoints. Keep worker execution routes off the public UI backend.
+apiVersion: v1
+kind: Service
+metadata: {name: blocked-execution, namespace: airflow}
+spec:
+  ports: [{name: blocked, port: 80}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: airflow-ui
+  namespace: airflow
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-buffer-size: "16k"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [airflow.yahwang.site]
+      secretName: airflow-tls
+  rules:
+    - host: airflow.yahwang.site
+      http:
+        paths:
+          - path: /execution
+            pathType: Prefix
+            backend:
+              service: {name: blocked-execution, port: {number: 80}}
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: airflow-api-server, port: {number: 8080}}
