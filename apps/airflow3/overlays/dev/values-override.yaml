@@ -1,0 +1,103 @@
+airflowVersion: "3.4.1"
+defaultAirflowTag: "3.4.1-python3.12"
+defaultAirflowDigest: sha256:b988b8debfe3aa993395fb5d276547e50c0e4dd38f53ecac457cb38586b8e3e7
+executor: KubernetesExecutor
+rbac: {create: false}
+postgresql: {enabled: false}
+redis: {enabled: false}
+statsd: {enabled: false}
+data: {metadataSecretName: af-db, brokerUrlSecretName: unused-broker}
+fernetKeySecretName: af-keys
+apiSecretKeySecretName: af-keys
+jwtSecretName: af-keys
+createUserJob: {enabled: false, useHelmHooks: false, applyCustomEnv: false}
+migrateDatabaseJob:
+  useHelmHooks: false
+  applyCustomEnv: false
+  jobAnnotations: {argocd.argoproj.io/hook: Sync, argocd.argoproj.io/hook-delete-policy: BeforeHookCreation}
+volumes:
+  - {name: pg-ca, configMap: {name: pg-ca}}
+  - {name: minio-ca, configMap: {name: kube-root-ca.crt}}
+volumeMounts:
+  - {name: pg-ca, mountPath: /opt/airflow/pg, readOnly: true}
+  - {name: minio-ca, mountPath: /opt/airflow/minio, readOnly: true}
+config:
+  core:
+    parallelism: '2'
+    dags_are_paused_at_creation: 'True'
+    execution_api_server_url: http://airflow-api-server.airflow.svc:8080/execution/
+    auth_manager: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
+  api:
+    base_url: https://airflow.yahwang.site
+  kubernetes_executor:
+    namespace: airflow-tasks
+    delete_worker_pods: 'True'
+  dag_processor:
+    dag_bundle_config_list: &bundle '[{"name":"pipelines","classpath":"airflow.providers.git.bundles.git.GitDagBundle","kwargs":{"tracking_ref":"main","git_conn_id":"git_dags","subdir":"dags","refresh_interval":60}}]'
+  logging:
+    remote_logging: 'True'
+    remote_base_log_folder: s3://airflow-logs/tasks
+    remote_log_conn_id: minio_logs
+scheduler:
+  resources: {requests: {cpu: 500m, memory: 1Gi}}
+dagProcessor:
+  resources: {requests: {cpu: 250m, memory: 512Mi}}
+  serviceAccount: {automountServiceAccountToken: false}
+  env:
+    - &git {name: AIRFLOW_CONN_GIT_DAGS, valueFrom: {secretKeyRef: {name: af-git, key: AIRFLOW_CONN_GIT_DAGS}}}
+triggerer:
+  persistence: {enabled: false}
+  resources: {requests: {cpu: 100m, memory: 256Mi}}
+  serviceAccount: {automountServiceAccountToken: false}
+  env: [*git]
+apiServer:
+  resources: {requests: {cpu: 250m, memory: 512Mi}}
+  env:
+    - {name: AIRFLOW_CONN_MINIO_LOGS, valueFrom: {secretKeyRef: {name: af-log, key: AIRFLOW_CONN_MINIO_LOGS}}}
+    - {name: OIDC_SECRET, valueFrom: {secretKeyRef: {name: airflow-oidc, key: client_secret}}}
+  apiServerConfig: |
+    import os
+    from flask_appbuilder.security.manager import AUTH_OAUTH
+    from airflow.providers.fab.auth_manager.security_manager.override import FabAirflowSecurityManagerOverride
+    AUTH_TYPE = AUTH_OAUTH
+    AUTH_USER_REGISTRATION = True
+    AUTH_USER_REGISTRATION_ROLE = "Public"
+    AUTH_ROLES_SYNC_AT_LOGIN = True
+    AUTH_ROLES_MAPPING = {"/airflow-admin":["Admin"], "/airflow-user":["User"], "/airflow-viewer":["Viewer"]}
+    class GroupAccess(FabAirflowSecurityManagerOverride):
+        def auth_user_oauth(self, userinfo, *args, **kwargs):
+            if not set(userinfo.get("role_keys") or ()).intersection(AUTH_ROLES_MAPPING):
+                return None
+            return super().auth_user_oauth(userinfo, *args, **kwargs)
+    SECURITY_MANAGER_CLASS = GroupAccess
+    issuer = "https://keycloak.yahwang.site/realms/dev-tools"
+    OAUTH_PROVIDERS = [{"name":"keycloak","icon":"fa-key","token_key":"access_token","remote_app":{
+        "client_id":"airflow","client_secret":os.environ["OIDC_SECRET"],
+        "server_metadata_url":issuer+"/.well-known/openid-configuration",
+        "api_base_url":issuer+"/protocol/","client_kwargs":{"scope":"openid profile email"}}}]
+podTemplate: |
+  apiVersion: v1
+  kind: Pod
+  metadata: {name: airflow-worker, namespace: airflow-tasks}
+  spec:
+    restartPolicy: Never
+    automountServiceAccountToken: false
+    securityContext: {runAsUser: 50000, runAsNonRoot: true, fsGroup: 0, seccompProfile: {type: RuntimeDefault}}
+    containers:
+      - name: base
+        image: apache/airflow@sha256:b988b8debfe3aa993395fb5d276547e50c0e4dd38f53ecac457cb38586b8e3e7
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {cpu: '1', memory: 1Gi}}
+        envFrom:
+          - secretRef: {name: af-log}
+          - secretRef: {name: af-git}
+        env:
+          - {name: AIRFLOW__CORE__EXECUTION_API_SERVER_URL, value: 'http://airflow-api-server.airflow.svc:8080/execution/'}
+          - {name: AIRFLOW__DAG_PROCESSOR__DAG_BUNDLE_CONFIG_LIST, value: '{{ .Values.config.dag_processor.dag_bundle_config_list }}'}
+          - {name: AIRFLOW__LOGGING__REMOTE_LOGGING, value: 'True'}
+          - {name: AIRFLOW__LOGGING__REMOTE_BASE_LOG_FOLDER, value: 's3://airflow-logs/tasks'}
+          - {name: AIRFLOW__LOGGING__REMOTE_LOG_CONN_ID, value: minio_logs}
+        volumeMounts:
+          - {name: minio-ca, mountPath: /opt/airflow/minio, readOnly: true}
+    volumes:
+      - {name: minio-ca, configMap: {name: kube-root-ca.crt}}

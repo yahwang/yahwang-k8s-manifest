@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata: {name: airflow3, namespace: argocd}
+spec:
+  generators:
+    - list:
+        elements:
+          - {env: dev, server: https://kubernetes.default.svc}
+  template:
+    metadata:
+      name: '{{env}}-airflow3'
+    spec:
+      project: common
+      destination:
+        server: '{{server}}'
+        namespace: airflow
+      sources:
+        - repoURL: git@github.com:yahwang/yahwang-k8s-manifest.git
+          targetRevision: main
+          path: apps/airflow3/overlays/dev/resources
+          ref: values
+        - repoURL: https://airflow.apache.org
+          chart: airflow
+          targetRevision: 1.22.0
+          helm:
+            releaseName: airflow
+            valueFiles: [$values/apps/airflow3/overlays/dev/values-override.yaml]

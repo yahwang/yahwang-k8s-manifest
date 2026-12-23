@@ -1,0 +1,72 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: airflow-launch, namespace: airflow-tasks}
+rules:
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [create, get, list, watch, patch, delete]
+- apiGroups: [""]
+  resources: [pods/log]
+  verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: airflow-launch, namespace: airflow-tasks}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: airflow-launch}
+subjects:
+- {kind: ServiceAccount, name: airflow-scheduler, namespace: airflow}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: airflow-logs, namespace: airflow-tasks}
+rules:
+- apiGroups: [""]
+  resources: [pods, pods/log]
+  verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: airflow-logs, namespace: airflow-tasks}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: airflow-logs}
+subjects:
+- {kind: ServiceAccount, name: airflow-api-server, namespace: airflow}
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata: {name: task-quota, namespace: airflow-tasks}
+spec:
+  hard: {requests.cpu: 1500m, requests.memory: 4Gi, pods: "6"}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: worker-isolation, namespace: airflow-tasks}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+  - to:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+    ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+  - to:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: airflow}}
+      podSelector: {matchLabels: {component: api-server}}
+    ports: [{protocol: TCP, port: 8080}]
+  - to:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: minio-system}}
+    ports: [{protocol: TCP, port: 9000}]
+  - to:
+    - ipBlock: {cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]}
+    ports: [{protocol: TCP, port: 443}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: internal-only, namespace: airflow}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+  - from: [{podSelector: {}}]
+  - from:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: airflow-tasks}}
+    ports: [{protocol: TCP, port: 8080}]
