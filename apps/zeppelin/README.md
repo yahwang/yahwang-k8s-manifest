@@ -27,7 +27,7 @@ SELECT count(*) FROM tpch.tiny.orders
 The pod template has a separate branch for an interpreter named exactly onepredict-site.
 Its init container installs Python 3.12.12 and pinned packages (PyIceberg 0.10.0) on the onepredict-site-work PVC.
 The first start downloads them from GitHub and PyPI. Later starts reuse the PVC.
-The pod requests 1 CPU and 2Gi and is limited to 4 CPU and 8Gi.
+The pod requests 100m CPU and 2Gi and is limited to 4 CPU and 8Gi.
 
 Create an interpreter named onepredict-site in the python group with the default shared process option
 and the following properties.
