@@ -13,12 +13,6 @@ spec:
             chart_repo: https://kaasops.github.io/vector-operator/helm
             chart_name: vector-operator
             chart_version: "0.3"
-          - operator: eck-operator
-            env: dev
-            server: https://kubernetes.default.svc
-            chart_repo: https://helm.elastic.co
-            chart_name: eck-operator
-            chart_version: "2.16.1"
           - operator: strimzi-kafka-operator
             env: dev
             server: https://kubernetes.default.svc

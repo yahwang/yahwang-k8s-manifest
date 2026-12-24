@@ -130,19 +130,15 @@ kubeseal --controller-name dev-sealed-secrets -f sealed-my-secret.yaml --validat
 
 https://github.com/kaasops/vector-operator/tree/main/helm/charts/vector-operator
 
-## 2. eck-operator
-
-https://github.com/elastic/cloud-on-k8s/tree/v2.16.1/deploy/eck-operator
-
-## 3. strimzi-kafka-operator
+## 2. strimzi-kafka-operator
 
 https://github.com/strimzi/strimzi-kafka-operator/tree/0.43.0/helm-charts/helm3/strimzi-kafka-operator
 
-## 4. minio-operator
+## 3. minio-operator
 
 https://github.com/minio/operator/tree/v6.0.2/helm/operator
 
-## 5. spark-operator
+## 4. spark-operator
 
 https://github.com/kubeflow/spark-operator/tree/v2.1.1/charts/spark-operator-chart
 
