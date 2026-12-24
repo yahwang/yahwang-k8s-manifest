@@ -1,6 +1,6 @@
-airflowVersion: "3.4.1"
-defaultAirflowTag: "3.4.1-python3.12"
-defaultAirflowDigest: sha256:b988b8debfe3aa993395fb5d276547e50c0e4dd38f53ecac457cb38586b8e3e7
+airflowVersion: "3.1.2"
+defaultAirflowTag: "3.1.2-python3.12"
+defaultAirflowDigest: sha256:7d409a7076a512ba43dd501bc47bd5ccb4280eee0c8c9a17b78214b2c47a92aa
 executor: KubernetesExecutor
 rbac: {create: false}
 postgresql: {enabled: false}
@@ -85,7 +85,7 @@ podTemplate: |
     securityContext: {runAsUser: 50000, runAsNonRoot: true, fsGroup: 0, seccompProfile: {type: RuntimeDefault}}
     containers:
       - name: base
-        image: apache/airflow@sha256:b988b8debfe3aa993395fb5d276547e50c0e4dd38f53ecac457cb38586b8e3e7
+        image: apache/airflow@sha256:7d409a7076a512ba43dd501bc47bd5ccb4280eee0c8c9a17b78214b2c47a92aa
         securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
         resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {cpu: '1', memory: 1Gi}}
         envFrom:
