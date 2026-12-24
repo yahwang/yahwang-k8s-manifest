@@ -20,8 +20,31 @@ openmetadata:
       auth:
         username: admin
         password: {secretRef: om-access, secretKey: airflow}
+    authorizer:
+      # Local parts of the e-mail addresses that become administrators.
+      initialAdmins: [ts.yahwang]
+      principalDomain: gmail.com
     authentication:
       enableSelfSignup: false
+      provider: custom-oidc
+      clientType: confidential
+      publicKeys:
+      - http://openmetadata:8585/api/v1/system/config/jwks
+      - https://keycloak.yahwang.site/realms/dev-tools/protocol/openid-connect/certs
+      authority: https://keycloak.yahwang.site/realms/dev-tools
+      clientId: openmetadata
+      callbackUrl: https://openmetadata.yahwang.site/callback
+      oidcConfiguration:
+        enabled: true
+        oidcType: Keycloak
+        clientId: {secretRef: om-oidc, secretKey: client-id}
+        clientSecret: {secretRef: om-oidc, secretKey: client-secret}
+        discoveryUri: https://keycloak.yahwang.site/realms/dev-tools/.well-known/openid-configuration
+        callbackUrl: https://openmetadata.yahwang.site/callback
+        serverUrl: https://openmetadata.yahwang.site
+        # Empty values keep the existing Keycloak session instead of asking on every login.
+        promptType: ""
+        maxAge: ""
     fernetkey: {value: "", secretRef: om-access, secretKey: fernet}
     jwtTokenConfiguration:
       rsapublicKeyFilePath: /signing/public.der

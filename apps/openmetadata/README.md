@@ -11,3 +11,8 @@ Ingestion pipelines are created and scheduled in the OpenMetadata UI. Schedules 
 The main Airflow (`apps/airflow3`) is not involved.
 
 To ingest from a service with a NetworkPolicy, allow pods labelled `app: om-airflow` in namespace `openmetadata`.
+
+## Login
+Keycloak realm `dev-tools`, client `openmetadata`. The client secret is in `om-oidc` (Sealed Secret).
+Self-signup is off: add a user in OpenMetadata before that person signs in.
+Administrators are the e-mail local parts in `initialAdmins`.
