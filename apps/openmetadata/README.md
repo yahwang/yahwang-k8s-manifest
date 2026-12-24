@@ -12,6 +12,12 @@ The main Airflow (`apps/airflow3`) is not involved.
 
 To ingest from a service with a NetworkPolicy, allow pods labelled `app: om-airflow` in namespace `openmetadata`.
 
+## Data services
+Both show the same Iceberg tables. They live in the OpenMetadata database, not in Git.
+- `trino`: `iceberg` catalog through Trino, daily at 18:00 UTC. Use this one for profiling and data quality.
+- `iceberg`: Nessie REST catalog `http://dev-nessie.common.svc.cluster.local:19120/iceberg`, branch `main`, daily at 18:15 UTC. Metadata only.
+  Keep the placeholder OAuth2 client ID: Nessie ignores it, but without it 1.9.11 treats the connection as Hive and hangs.
+
 ## Login
 Keycloak realm `dev-tools`, client `openmetadata`. The client secret is in `om-oidc` (Sealed Secret).
 Self-signup is off: add a user in OpenMetadata before that person signs in.
