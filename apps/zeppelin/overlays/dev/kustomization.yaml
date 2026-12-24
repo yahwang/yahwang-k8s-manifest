@@ -1,7 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: zeppelin
-resources: [auth.yaml, server.yaml, tls.yaml, ingress.yaml, network.yaml]
+resources: [auth.yaml, server.yaml, python.yaml, tls.yaml, ingress.yaml, network.yaml]
 configMapGenerator:
 - name: jdbc-template
   files:
