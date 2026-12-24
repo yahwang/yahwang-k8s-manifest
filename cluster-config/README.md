@@ -153,3 +153,19 @@ kubectl apply -f https://raw.githubusercontent.com/kubeflow/spark-operator/refs/
 
 kubectl apply -f https://raw.githubusercontent.com/kubeflow/spark-operator/refs/tags/v2.2.1/charts/spark-operator-chart/crds/sparkoperator.k8s.io_sparkapplications.yaml --server-side
 ```
+
+## CoreDNS: Keycloak 내부 주소
+
+CoreDNS 설정(`kube-system/coredns` ConfigMap)은 Argo CD가 관리하지 않으며 클러스터에 직접 적용했다.
+클러스터 안에서 공인 IP로 Keycloak에 연결하면 노드에 따라 가끔 실패해서, 내부 ingress IP로 찾도록 `forward` 앞에 추가했다.
+
+```
+hosts {
+   172.30.1.101 keycloak.yahwang.site
+   fallthrough
+}
+```
+
+- ingress-nginx의 LoadBalancer IP를 바꾸면 이 값도 함께 바꿔야 한다.
+- 클러스터를 다시 설치하거나 CoreDNS 설정을 초기화하면 다시 추가해야 한다.
+- 확인: `kubectl -n kube-system get cm coredns -o yaml`
