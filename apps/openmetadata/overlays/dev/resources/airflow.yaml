@@ -1,0 +1,95 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: workflows}
+spec:
+  storageClassName: longhorn
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: om-airflow}
+spec:
+  selector: {app: om-airflow}
+  ports: [{port: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: om-airflow}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: om-airflow}}
+  template:
+    metadata:
+      labels: {app: om-airflow}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {fsGroup: 50000}
+      volumes:
+      - name: workflows
+        persistentVolumeClaim: {claimName: workflows}
+      - name: logs
+        emptyDir: {sizeLimit: 1Gi}
+      initContainers:
+      - name: migrate
+        image: &img docker.getcollate.io/openmetadata/ingestion:1.9.11
+        command: [bash, -ec]
+        args:
+        - |
+          mkdir -p /work/dags /work/generated
+          airflow db migrate
+          if ! airflow users list --output json | python -c 'import sys,json;sys.exit(not any(u["username"]=="admin" for u in json.load(sys.stdin)))'; then
+            printf '%s\n%s\n' "$ADMINPW" "$ADMINPW" | airflow users create -u admin -f OM -l Service -r Admin -e om@localhost.local
+          fi
+        resources:
+          requests: {cpu: 100m, memory: 384Mi}
+          limits: {cpu: "1", memory: 1Gi}
+        volumeMounts: &mounts
+        - {name: workflows, mountPath: /work}
+        - {name: logs, mountPath: /opt/airflow/logs}
+        env:
+        - {name: ADMINPW, valueFrom: {secretKeyRef: {name: om-airflow-access, key: password}}}
+        - &db {name: AIRFLOW__DATABASE__SQL_ALCHEMY_CONN, valueFrom: {secretKeyRef: {name: om-airflow-access, key: uri}}}
+        - &fk {name: AIRFLOW__CORE__FERNET_KEY, valueFrom: {secretKeyRef: {name: om-airflow-access, key: fernet}}}
+        - &dags {name: AIRFLOW__CORE__DAGS_FOLDER, value: /work/dags}
+        - &examples {name: AIRFLOW__CORE__LOAD_EXAMPLES, value: "False"}
+      containers:
+      - name: web
+        image: *img
+        command: [airflow, webserver]
+        volumeMounts: *mounts
+        readinessProbe:
+          httpGet: {path: /health, port: 8080}
+          periodSeconds: 10
+          timeoutSeconds: 5
+        resources:
+          requests: {cpu: 100m, memory: 512Mi}
+          limits: {cpu: "1", memory: 1536Mi}
+        env: &shared
+        - *db
+        - *fk
+        - *dags
+        - *examples
+        - {name: AIRFLOW__WEBSERVER__SECRET_KEY, valueFrom: {secretKeyRef: {name: om-airflow-access, key: webkey}}}
+        - {name: AIRFLOW__API__AUTH_BACKENDS, value: "airflow.api.auth.backend.session,airflow.api.auth.backend.basic_auth"}
+        - {name: AIRFLOW__OPENMETADATA_AIRFLOW_APIS__DAG_GENERATED_CONFIGS, value: /work/generated}
+        - {name: AIRFLOW__CORE__EXECUTOR, value: LocalExecutor}
+        - {name: AIRFLOW__WEBSERVER__WORKERS, value: "1"}
+        - {name: AIRFLOW__WEBSERVER__WORKER_REFRESH_INTERVAL, value: "0"}
+        - {name: AIRFLOW__CORE__PARALLELISM, value: "1"}
+        - {name: AIRFLOW__CORE__MAX_ACTIVE_RUNS_PER_DAG, value: "1"}
+        - {name: AIRFLOW__SCHEDULER__PARSING_PROCESSES, value: "1"}
+        - {name: AIRFLOW__SCHEDULER__DAG_DIR_LIST_INTERVAL, value: "30"}
+        - {name: AIRFLOW__DATABASE__SQL_ALCHEMY_POOL_SIZE, value: "3"}
+        - {name: AIRFLOW__CORE__DAGBAG_IMPORT_TIMEOUT, value: "120"}
+        - {name: AIRFLOW__CORE__DAG_FILE_PROCESSOR_TIMEOUT, value: "180"}
+        - {name: OPENBLAS_NUM_THREADS, value: "1"}
+      - name: scheduler
+        image: *img
+        command: [airflow, scheduler]
+        volumeMounts: *mounts
+        env: *shared
+        resources:
+          requests: {cpu: 200m, memory: 768Mi}
+          limits: {cpu: "2", memory: 3Gi}

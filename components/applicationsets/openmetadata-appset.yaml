@@ -1,0 +1,37 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: openmetadata
+  namespace: argocd
+spec:
+  generators:
+  - list:
+      elements:
+      - env: dev
+        server: https://kubernetes.default.svc
+        chart_version: 1.9.11
+  template:
+    metadata:
+      name: '{{env}}-openmetadata'
+    spec:
+      project: common
+      sources:
+      - repoURL: git@github.com:yahwang/yahwang-k8s-manifest.git
+        targetRevision: HEAD
+        ref: values
+        path: apps/openmetadata/overlays/{{env}}/resources
+      - repoURL: https://helm.open-metadata.org
+        targetRevision: '{{chart_version}}'
+        chart: openmetadata
+        helm:
+          releaseName: openmetadata
+          valueFiles:
+          - $values/apps/openmetadata/overlays/{{env}}/values-override.yaml
+      destination:
+        server: '{{server}}'
+        namespace: openmetadata
+      syncPolicy:
+        automated:
+          selfHeal: true
+        syncOptions:
+        - CreateNamespace=true

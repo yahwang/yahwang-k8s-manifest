@@ -1,0 +1,59 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: internal}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: search}
+spec:
+  storageClassName: longhorn
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: opensearch}
+spec:
+  selector: {app: om-search}
+  ports: [{port: 9200}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: om-search}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: om-search}}
+  template:
+    metadata:
+      labels: {app: om-search}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {fsGroup: 1000}
+      volumes:
+      - name: data
+        persistentVolumeClaim: {claimName: search}
+      containers:
+      - name: search
+        image: opensearchproject/opensearch:2.19.3
+        env:
+        - {name: discovery.type, value: single-node}
+        - {name: DISABLE_INSTALL_DEMO_CONFIG, value: "true"}
+        - {name: DISABLE_SECURITY_PLUGIN, value: "true"}
+        - {name: OPENSEARCH_JAVA_OPTS, value: "-Xms1g -Xmx1g -XX:ActiveProcessorCount=2"}
+        - {name: node.store.allow_mmap, value: "false"}
+        resources:
+          requests: {cpu: 300m, memory: 1536Mi}
+          limits: {cpu: "2", memory: 3Gi}
+        volumeMounts:
+        - {name: data, mountPath: /usr/share/opensearch/data}
+        readinessProbe:
+          httpGet: {path: /_cluster/health, port: 9200}
+          periodSeconds: 10
+          timeoutSeconds: 5

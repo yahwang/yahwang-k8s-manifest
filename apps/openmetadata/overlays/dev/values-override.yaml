@@ -1,0 +1,40 @@
+image: {tag: "1.9.11", pullPolicy: IfNotPresent}
+automountServiceAccountToken: false
+openmetadata:
+  config:
+    database:
+      host: common-postgres-rw.common.svc.cluster.local
+      port: 5432
+      driverClass: org.postgresql.Driver
+      dbScheme: postgresql
+      databaseName: om_catalog
+      dbParams: "sslmode=require"
+      initialSize: 2
+      minSize: 2
+      maxSize: 15
+      auth:
+        username: om_catalog
+        password: {secretRef: om-access, secretKey: password}
+    pipelineServiceClientConfig:
+      apiEndpoint: http://om-airflow:8080
+      auth:
+        username: admin
+        password: {secretRef: om-access, secretKey: airflow}
+    authentication:
+      enableSelfSignup: false
+    fernetkey: {value: "", secretRef: om-access, secretKey: fernet}
+    jwtTokenConfiguration:
+      rsapublicKeyFilePath: /signing/public.der
+      rsaprivateKeyFilePath: /signing/private.der
+extraVolumes:
+- name: signing
+  secret: {secretName: om-keys}
+extraVolumeMounts:
+- {name: signing, mountPath: /signing, readOnly: true}
+extraEnvs:
+- {name: OPENMETADATA_HEAP_OPTS, value: "-Xms512m -Xmx1200m -XX:ActiveProcessorCount=2"}
+resources:
+  requests: {cpu: 400m, memory: 1536Mi}
+  limits: {cpu: "2", memory: 3Gi}
+readinessProbe: {initialDelaySeconds: 5, periodSeconds: 10, timeoutSeconds: 5}
+startupProbe: {periodSeconds: 10, failureThreshold: 30, timeoutSeconds: 5}
