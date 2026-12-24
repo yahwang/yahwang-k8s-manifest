@@ -36,13 +36,13 @@ metadata:
 spec:
   automountServiceAccountToken: false
   restartPolicy: Never
-  {% if zeppelin.k8s.interpreter.setting.name == "python312" %}
+  {% if zeppelin.k8s.interpreter.setting.name == "onepredict-site" %}
   securityContext: {fsGroup: 1000}
   volumes:
   - name: work
-    persistentVolumeClaim: {claimName: python312-work}
+    persistentVolumeClaim: {claimName: onepredict-site-work}
   initContainers:
-  - name: python312
+  - name: onepredict-site
     image: apache/zeppelin:0.12.1
     command: [sh, -ec]
     args:
@@ -114,7 +114,7 @@ spec:
   containers:
   - name: {{zeppelin.k8s.interpreter.container.name}}
     image: apache/zeppelin:0.12.1
-    {% if zeppelin.k8s.interpreter.setting.name == "python312" %}
+    {% if zeppelin.k8s.interpreter.setting.name == "onepredict-site" %}
     resources:
       requests: {cpu: "1", memory: 2Gi}
       limits: {cpu: "4", memory: 8Gi}
