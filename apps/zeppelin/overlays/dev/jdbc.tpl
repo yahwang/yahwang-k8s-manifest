@@ -116,7 +116,7 @@ spec:
     image: apache/zeppelin:0.12.1
     {% if zeppelin.k8s.interpreter.setting.name == "onepredict-site" %}
     resources:
-      requests: {cpu: "1", memory: 2Gi}
+      requests: {cpu: 100m, memory: 2Gi}
       limits: {cpu: "4", memory: 8Gi}
     volumeMounts:
     - {name: work, mountPath: /work}
