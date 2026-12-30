@@ -2,6 +2,11 @@
 # cpu requests are "0" on purpose: without an explicit value Kubernetes copies the cpu limit into the request.
 global:
   envFromSecret: cryo-secrets
+  env:
+    CRYO_OIDC_ISSUER_URL: https://keycloak.yahwang.site/realms/dev-tools
+    CRYO_OIDC_CLIENT_ID: cryo
+    # Must match the redirect URI of the Keycloak client.
+    CRYO_OIDC_REDIRECT_URI: http://localhost:18080/login/callback
 api:
   replicas: 1
   workers: 1
