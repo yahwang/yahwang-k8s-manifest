@@ -21,3 +21,7 @@ spec:
     - namespaceSelector:
         matchLabels: {kubernetes.io/metadata.name: cryo}
     ports: [{port: 8080}]
+  - from:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: iceberg-lab}
+    ports: [{port: 8080}]
