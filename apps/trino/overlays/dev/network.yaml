@@ -17,3 +17,7 @@ spec:
       podSelector:
         matchLabels: {app: om-airflow}
     ports: [{port: 8080}]
+  - from:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: cryo}
+    ports: [{port: 8080}]

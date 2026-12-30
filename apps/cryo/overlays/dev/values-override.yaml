@@ -1,0 +1,28 @@
+# Images are pinned by digest in the published chart.
+# cpu requests are "0" on purpose: without an explicit value Kubernetes copies the cpu limit into the request.
+global:
+  envFromSecret: cryo-secrets
+api:
+  replicas: 1
+  workers: 1
+  resources: {requests: {cpu: "0"}}
+worker:
+  replicas: 1
+  resources: {requests: {cpu: "0"}}
+governor:
+  resources: {requests: {cpu: "0"}}
+scheduler:
+  resources: {requests: {cpu: "0"}}
+scannerWorker:
+  replicas: 1
+  autoscaling: {enabled: false} # the HPA needs a cpu request
+  resources: {requests: {cpu: "0"}}
+scanner:
+  chunks: 1
+  resources: {requests: {cpu: "0"}}
+redis:
+  resources: {requests: {cpu: "0"}}
+web:
+  enabled: true
+  replicas: 1
+  resources: {requests: {cpu: "0"}}
