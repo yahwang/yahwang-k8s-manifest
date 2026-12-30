@@ -4,7 +4,7 @@ Iceberg maintenance through the existing Trino. UI: https://cryo.yahwang.site (p
 
 - Chart: `oci://ghcr.io/tech-pw/charts/cryo`
 - Database: `cryo` on the shared PostgreSQL (`common-postgres-rw.common`), owner `cryo`
-- Queue: Redis from the chart, no persistence
+- Queue: DB 10 of the shared Redis (`redis-master.cluster-config`). Harbor uses DB 0, 1 and 2, and shares the memory limit.
 - Secrets: `cryo-secrets` (Sealed Secret). Keep `CRYO_SECRET_KEY`: it encrypts the credentials Cryo stores in its database.
 - Pods reserve no CPU. Limits still apply.
 

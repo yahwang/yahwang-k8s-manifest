@@ -3,6 +3,8 @@
 global:
   envFromSecret: cryo-secrets
   env:
+    # DB 10 of the shared Redis. Harbor uses 0, 1 and 2.
+    CRYO_REDIS_URL: redis://redis-master.cluster-config.svc.cluster.local:6379/10
     CRYO_OIDC_ISSUER_URL: https://keycloak.yahwang.site/realms/dev-tools
     CRYO_OIDC_CLIENT_ID: cryo
     # Must match the redirect URI of the Keycloak client.
@@ -26,7 +28,7 @@ scanner:
   chunks: 1
   resources: {requests: {cpu: "0"}}
 redis:
-  resources: {requests: {cpu: "0"}}
+  enabled: false
 web:
   enabled: true
   replicas: 1
