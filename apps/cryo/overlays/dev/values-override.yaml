@@ -6,7 +6,7 @@ global:
     CRYO_OIDC_ISSUER_URL: https://keycloak.yahwang.site/realms/dev-tools
     CRYO_OIDC_CLIENT_ID: cryo
     # Must match the redirect URI of the Keycloak client.
-    CRYO_OIDC_REDIRECT_URI: http://localhost:18080/login/callback
+    CRYO_OIDC_REDIRECT_URI: https://cryo.yahwang.site/login/callback
 api:
   replicas: 1
   workers: 1
@@ -31,3 +31,18 @@ web:
   enabled: true
   replicas: 1
   resources: {requests: {cpu: "0"}}
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+  hosts:
+  - host: cryo.yahwang.site
+    paths:
+    - {path: /, pathType: Prefix}
+  tls:
+  - hosts: [cryo.yahwang.site]
+    secretName: cryo-letsencrypt-tls
