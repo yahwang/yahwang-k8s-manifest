@@ -16,4 +16,5 @@ Trino allows this namespace in `apps/trino/overlays/dev/network.yaml`.
 
 ## Login
 Keycloak realm `dev-tools`, client `cryo`. The client secret is `CRYO_OIDC_CLIENT_SECRET` in `cryo-secrets`.
+Keep the client's Access Token Lifespan at 30 minutes. With 5 minutes or less (the realm default) the Cryo 0.2.1 UI refreshes tokens in an endless loop.
 Groups `cryo-admin`, `cryo-operator` and `cryo-viewer` give the matching Cryo role. A user in none of them is refused.
