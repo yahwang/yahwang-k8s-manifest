@@ -6,7 +6,7 @@ Usage: generate.py [table ...]   (no argument: every table)
 """
 import datetime as dt, json, multiprocessing as mp, os, sys, time, types, urllib.request, uuid
 import numpy as np, pyarrow as pa
-import pyiceberg.table.snapshots as snapshots, pyiceberg.table.update as update
+import pyiceberg.table.metadata as metadata, pyiceberg.table.snapshots as snapshots, pyiceberg.table.update as update
 from pyiceberg.catalog import load_catalog
 from pyiceberg.exceptions import NoSuchTableError
 from s3fs import S3FileSystem
@@ -34,6 +34,7 @@ SCENARIOS = {
 def set_clock(when):
     snapshots.time = types.SimpleNamespace(time=when.timestamp)
     update.datetime = type("Clock", (dt.datetime,), {"now": classmethod(lambda cls, tz=None: when.astimezone(tz))})
+    metadata.datetime = types.SimpleNamespace(datetime=update.datetime)
 
 
 def rows(n, start, when):
@@ -71,6 +72,7 @@ def build(name):
     now, files, n = dt.datetime.now(dt.timezone.utc), s.get("files", 1), s.get("rows", 100)
     split = "write.target-file-size-bytes"
     small = {split: str(n * 40)} if files > 1 else {}
+    set_clock(now - dt.timedelta(days=s["first"]))
     table = local.create_table((NS, name), schema=rows(1, 0, now).schema, location=f"s3://{root}", properties={
         "write.metadata.delete-after-commit.enabled": "true", "write.metadata.previous-versions-max": "3",
         "write.delete.mode": "merge-on-read", "write.update.mode": "merge-on-read", **s.get("props", {}), **small})
