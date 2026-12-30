@@ -12,3 +12,5 @@ kubectl -n amoro port-forward svc/amoro-rest 1630:1630   # http://localhost:1630
 ```
 
 Do not let Amoro and Cryo optimize the same table: their commits can conflict.
+
+The `common` Argo CD project cannot create namespaces, so on a new cluster run `kubectl create ns amoro` first.
