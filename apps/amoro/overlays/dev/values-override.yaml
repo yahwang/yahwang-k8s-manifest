@@ -15,6 +15,22 @@ amoroConf:
     adminUsername: admin
     # Not used. The real password comes from env.sh in the amoro-admin Sealed Secret, which overrides this.
     adminPassword: unused-see-amoro-admin
+  # Console only. Amoro prints its whole environment at startup, so lines with credentials are dropped.
+  log4j2: |
+    <Configuration>
+      <Appenders>
+        <Console name="console" target="SYSTEM_OUT">
+          <RegexFilter regex="(?is).*export \S*(PASSWORD|SECRET|TOKEN)\S*=.*" onMatch="DENY" onMismatch="NEUTRAL"/>
+          <PatternLayout pattern="%d %p [%t] [%logger{39}] [%X{RequestId}] - %m%n"/>
+        </Console>
+      </Appenders>
+      <Loggers>
+        <Logger name="org.apache.spark" level="warn"/>
+        <Root level="info">
+          <AppenderRef ref="console"/>
+        </Root>
+      </Loggers>
+    </Configuration>
 optimizer:
   flink: {enabled: false}
   spark: {enabled: false}
