@@ -1,0 +1,14 @@
+# The catalog has no login. kubectl port-forward still works.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: iceberg-lab-internal}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+    - namespaceSelector:
+        matchExpressions:
+        - {key: kubernetes.io/metadata.name, operator: In, values: [trino, cryo, amoro]}
+    ports: [{port: 8181}]

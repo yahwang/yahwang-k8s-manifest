@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: iceberg-lab
+  namespace: argocd
+spec:
+  generators:
+  - list:
+      elements:
+      - env: dev
+        server: https://kubernetes.default.svc
+  template:
+    metadata:
+      name: '{{env}}-iceberg-lab'
+    spec:
+      project: common
+      source:
+        repoURL: git@github.com:yahwang/yahwang-k8s-manifest.git
+        targetRevision: HEAD
+        path: apps/iceberg-lab/overlays/{{env}}
+      destination:
+        server: '{{server}}'
+        namespace: iceberg-lab
+      syncPolicy:
+        automated:
+          selfHeal: true
+        syncOptions:
+        - CreateNamespace=true
