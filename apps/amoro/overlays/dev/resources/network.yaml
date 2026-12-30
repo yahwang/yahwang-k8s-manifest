@@ -1,0 +1,13 @@
+# The table and optimizing ports have no login, so only pods in this namespace may connect.
+# kubectl port-forward still works.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: amoro-same-namespace
+  namespace: amoro
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}

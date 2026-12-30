@@ -1,0 +1,41 @@
+image:
+  tag: 0.9.0-incubating
+# The default heap is 8 GB.
+jvmOptions: |
+  xms=512
+  xmx=1024
+  jmx.remote.port=
+  extra.options="-XX:NewRatio=1 -XX:SurvivorRatio=3 -XX:+ExitOnOutOfMemoryError"
+# cpu request is "0" on purpose: without an explicit value Kubernetes copies the cpu limit into the request.
+resources:
+  requests: {cpu: "0", memory: 1Gi}
+  limits: {cpu: "2", memory: 2Gi}
+amoroConf:
+  ams:
+    adminUsername: admin
+    # Not used. The real password comes from env.sh in the amoro-admin Sealed Secret, which overrides this.
+    adminPassword: unused-see-amoro-admin
+optimizer:
+  flink: {enabled: false}
+  spark: {enabled: false}
+  local: {enabled: false}
+  # Starts no pod until an optimizer is created in the UI. Each optimizer thread reserves 1 cpu.
+  kubernetes:
+    enabled: true
+    properties:
+      namespace: amoro
+      image: apache/amoro:0.9.0-incubating
+      pullPolicy: IfNotPresent
+volumes:
+- name: admin
+  secret:
+    secretName: amoro-admin
+- name: derby
+  emptyDir: {}
+volumeMounts:
+- name: admin
+  mountPath: /usr/local/amoro/conf/env.sh
+  subPath: env.sh
+  readOnly: true
+- name: derby
+  mountPath: /tmp/amoro
