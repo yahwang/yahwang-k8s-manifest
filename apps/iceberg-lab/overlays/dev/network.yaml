@@ -11,4 +11,4 @@ spec:
     - namespaceSelector:
         matchExpressions:
         - {key: kubernetes.io/metadata.name, operator: In, values: [trino, cryo, amoro]}
-    ports: [{port: 8181}]
+    ports: [{port: 8181}, {port: 8182}, {port: 8183}]

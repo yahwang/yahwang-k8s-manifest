@@ -12,7 +12,10 @@ kind: Service
 metadata: {name: catalog}
 spec:
   selector: {app: catalog}
-  ports: [{port: 8181}]
+  ports:
+  - {name: lab, port: 8181}
+  - {name: bronze, port: 8182}
+  - {name: silver, port: 8183}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -42,6 +45,47 @@ spec:
         - {name: CATALOG_S3_PATH__STYLE__ACCESS, value: "true"}
         - {name: JAVA_TOOL_OPTIONS, value: "-Xmx512m"}
         readinessProbe: {httpGet: {path: /v1/config, port: 8181}, periodSeconds: 5}
+        resources:
+          requests: {memory: 384Mi}
+          limits: {cpu: "1", memory: 1Gi}
+        volumeMounts: [{name: db, mountPath: /data}]
+      # Two more catalogs in the same pod, for tables with the same schema and table name.
+      - name: bronze
+        image: apache/iceberg-rest-fixture:1.10.1@sha256:f7d679d30ac9c640bdeb2c015dff533cd3c8f1c7d491ebcb5d436f9a42db1d6f
+        ports: [{containerPort: 8182}]
+        envFrom: [{secretRef: {name: iceberg-lab-s3}}]
+        env:
+        - {name: AWS_REGION, value: ap-northeast-2}
+        - {name: CATALOG_CATALOG__IMPL, value: org.apache.iceberg.jdbc.JdbcCatalog}
+        - {name: CATALOG_URI, value: "jdbc:sqlite:file:/data/bronze.db"}
+        - {name: CATALOG_REST_PORT, value: "8182"}
+        - {name: CATALOG_CLIENTS, value: "1"}
+        - {name: CATALOG_WAREHOUSE, value: "s3://iceberg-lab/bronze/"}
+        - {name: CATALOG_IO__IMPL, value: org.apache.iceberg.aws.s3.S3FileIO}
+        - {name: CATALOG_S3_ENDPOINT, value: "http://minio-api.172.30.1.101.nip.io:80"}
+        - {name: CATALOG_S3_PATH__STYLE__ACCESS, value: "true"}
+        - {name: JAVA_TOOL_OPTIONS, value: "-Xmx512m"}
+        readinessProbe: {httpGet: {path: /v1/config, port: 8182}, periodSeconds: 5}
+        resources:
+          requests: {memory: 384Mi}
+          limits: {cpu: "1", memory: 1Gi}
+        volumeMounts: [{name: db, mountPath: /data}]
+      - name: silver
+        image: apache/iceberg-rest-fixture:1.10.1@sha256:f7d679d30ac9c640bdeb2c015dff533cd3c8f1c7d491ebcb5d436f9a42db1d6f
+        ports: [{containerPort: 8183}]
+        envFrom: [{secretRef: {name: iceberg-lab-s3}}]
+        env:
+        - {name: AWS_REGION, value: ap-northeast-2}
+        - {name: CATALOG_CATALOG__IMPL, value: org.apache.iceberg.jdbc.JdbcCatalog}
+        - {name: CATALOG_URI, value: "jdbc:sqlite:file:/data/silver.db"}
+        - {name: CATALOG_REST_PORT, value: "8183"}
+        - {name: CATALOG_CLIENTS, value: "1"}
+        - {name: CATALOG_WAREHOUSE, value: "s3://iceberg-lab/silver/"}
+        - {name: CATALOG_IO__IMPL, value: org.apache.iceberg.aws.s3.S3FileIO}
+        - {name: CATALOG_S3_ENDPOINT, value: "http://minio-api.172.30.1.101.nip.io:80"}
+        - {name: CATALOG_S3_PATH__STYLE__ACCESS, value: "true"}
+        - {name: JAVA_TOOL_OPTIONS, value: "-Xmx512m"}
+        readinessProbe: {httpGet: {path: /v1/config, port: 8183}, periodSeconds: 5}
         resources:
           requests: {memory: 384Mi}
           limits: {cpu: "1", memory: 1Gi}
