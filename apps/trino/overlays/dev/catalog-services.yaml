@@ -1,0 +1,31 @@
+# Separate addresses for bronze and silver, to mimic one Trino per catalog.
+# Both names reach the same coordinator (dev-trino-trino).
+apiVersion: v1
+kind: Service
+metadata:
+  name: trino-bronze
+  namespace: trino
+spec:
+  selector:
+    app.kubernetes.io/component: coordinator
+    app.kubernetes.io/instance: dev-trino
+    app.kubernetes.io/name: trino
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: trino-silver
+  namespace: trino
+spec:
+  selector:
+    app.kubernetes.io/component: coordinator
+    app.kubernetes.io/instance: dev-trino
+    app.kubernetes.io/name: trino
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
